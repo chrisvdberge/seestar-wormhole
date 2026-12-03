@@ -15,10 +15,24 @@
 <span class="note">Read-only view of the telescope's share</span>
 </header>
 <nav id="crumbs" aria-label="Folder"></nav>
+<form id="filters" role="search" aria-label="Filter files" hidden>
+<fieldset id="types"><legend>Type</legend></fieldset>
+<fieldset id="when"><legend>Modified</legend>
+<label>From <input type="datetime-local" id="from" step="60"></label>
+<label>To <input type="datetime-local" id="to" step="60"></label>
+</fieldset>
+<label id="named">Name <input type="search" id="q" autocomplete="off" spellcheck="false"></label>
+<button id="fclear" class="btn" type="button">Clear filters</button>
+</form>
 <p id="status" role="status">Loading…</p>
+<div id="selbar" hidden>
+<span id="selcount" role="status"></span>
+<button id="getsel" class="btn" type="button">Download selected</button>
+<button id="clearsel" class="btn" type="button">Clear selection</button>
+</div>
 <div class="scroll">
 <table id="list" hidden>
-<thead><tr><th><span class="hide">Preview</span></th><th>Name</th><th class="num">Size</th><th>Modified</th><th class="st">Status</th><th><span class="hide">Save</span></th></tr></thead>
+<thead><tr><th class="pick"><input type="checkbox" id="all" aria-label="Select all files shown"></th><th><span class="hide">Preview</span></th><th>Name</th><th class="num">Size</th><th>Modified</th><th class="st">Status</th><th><span class="hide">Save</span></th></tr></thead>
 <tbody></tbody>
 </table>
 </div>

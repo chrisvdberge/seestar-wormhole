@@ -983,6 +983,40 @@ reads the state again whenever the state file's size or modification time
 has changed, so the statuses follow a sync running at the same time. Browse takes no [lock](selection-and-history.md#locks). A file still being written can be shown
 or saved torn; open it again once it has stopped changing.
 
+#### Selecting and filtering
+
+Above the table, filters narrow what the folder shows; they apply to the
+listing the page already has and read nothing more from the telescope:
+
+- **Type** offers a checkbox for each kind of file in the folder, with its
+  count: FITS (`.fit`, `.fits`, `.fts`), previews (`_thn.jpg`), JPEG, video
+  (`.mp4`, `.mov`, `.avi`, `.mkv`), text (`.txt`, `.log`, `.json`, `.csv`,
+  `.xml`) and other, matched in any case. With none checked every type
+  shows. It applies to files only, so folders stay reachable.
+- **Modified** From and To, to the minute in this computer's time zone,
+  each optional and inclusive, compare the modification time each row
+  shows, of folders and files.
+- **Name** shows folders and files whose names contain its text, in any
+  case.
+
+The filters stay set when another folder is opened; **Clear filters** clears
+them. The line above the table says how many folders and files match.
+
+A checkbox before each file selects it; the one in the header selects or
+clears every file shown, and Shift-click selects or clears every file shown
+between two clicks. A filter that hides a selected file deselects it, and
+opening another folder clears the selection. A bar above the table shows how
+many files are selected and their size, with **Download selected** and
+**Clear selection**. One file downloads as its Save link does. Several, up
+to 5,000, download as one zip archive named for the folder, such as
+`M 42_sub.zip` (`Seestar files.zip` at the share's top), with each file
+stored uncompressed under its own name and modification time. The page
+first posts the names to `api/select`, which keeps them for two minutes for
+one download, since they would not fit in a link. A file that can't be read
+before the archive starts fails the download with its error; one that fails
+once it has started cuts the download off, so the browser reports it failed
+rather than keeping a short archive.
+
 A failed request never stops browse. A telescope that cannot be reached, a
 listing or read that fails and a state file that fails to load are shown on
 the page, and the next click tries again. A download that breaks partway

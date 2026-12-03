@@ -54,21 +54,38 @@ var static = map[string]struct{ file, typ string }{
 }
 
 // Handler is the browse page and its API.
-type Handler struct{ cfg Config }
+type Handler struct {
+	cfg   Config
+	picks *picks // the selections /api/select keeps for /zip
+}
 
 // NewHandler returns the browse page and its API. It answers GET and HEAD
-// only, refuses a Host that is not an IP literal for cfg.Addr and any
+// only, but for /api/select's POST of a selection from the page itself, refuses a Host that is not an IP literal for cfg.Addr and any
 // cross-site request, and touches neither the state nor the device until a
 // request has passed every check.
-func NewHandler(cfg Config) *Handler { return &Handler{cfg: cfg} }
+func NewHandler(cfg Config) *Handler { return &Handler{cfg: cfg, picks: newPicks()} }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.serve(w, r, false) }
 
+// Saving is a download that [Handler.Download] leaves to its caller.
+type Saving struct {
+	// Paths are the share paths to save: one for a /file request, and
+	// for a /zip request each file asked for, all in one folder, in the
+	// order asked, without repeats.
+	Paths []string
+	// Many is a /zip request's: the files are saved together. Its
+	// selection is used up, so a caller that leaves the saving to the
+	// browser answers it with [Handler.ServeZip].
+	Many bool
+	Dir  string // a /zip request's folder, "" for the share's root
+}
+
 // Download serves r as ServeHTTP does, except a /file request with
-// download=1 that passes every check: that GET it leaves unanswered and
-// returns the file's share path and true, so the caller can save the file
-// itself. A refused request gets ServeHTTP's answer.
-func (h *Handler) Download(w http.ResponseWriter, r *http.Request) (string, bool) {
+// download=1, or a /zip request, that passes every check: that GET it
+// leaves unanswered and returns what it asks to save and true, so the
+// caller can save the files itself. A refused request gets ServeHTTP's
+// answer.
+func (h *Handler) Download(w http.ResponseWriter, r *http.Request) (Saving, bool) {
 	return h.serve(w, r, true)
 }
 
@@ -78,30 +95,34 @@ const (
 	inAppTitle      = "<title>Browse — seestar-wormhole</title>"
 )
 
-func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) (string, bool) {
+func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) (Saving, bool) {
 	hd := w.Header()
 	localhttp.SetHeaders(hd, !h.cfg.InApp)
-	if r.URL.Path == "/file" {
+	if r.URL.Path == "/file" || r.URL.Path == "/zip" {
 		hd.Set("Content-Security-Policy", hd.Get("Content-Security-Policy")+"; sandbox")
 	}
 	reject := func(code int) { http.Error(w, "Request rejected", code) }
 	if !h.hostAllowed(r.Host) {
 		reject(http.StatusForbidden)
-		return "", false
+		return Saving{}, false
+	}
+	if r.URL.Path == "/api/select" {
+		h.selectFiles(w, r)
+		return Saving{}, false
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		hd.Set("Allow", "GET, HEAD")
 		reject(http.StatusMethodNotAllowed)
-		return "", false
+		return Saving{}, false
 	}
 	asset, isStatic := static[r.URL.Path]
-	if !isStatic && r.URL.Path != "/api/list" && r.URL.Path != "/file" {
+	if !isStatic && r.URL.Path != "/api/list" && r.URL.Path != "/file" && r.URL.Path != "/zip" {
 		http.Error(w, "Not found", http.StatusNotFound)
-		return "", false
+		return Saving{}, false
 	}
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
 		reject(http.StatusForbidden)
-		return "", false
+		return Saving{}, false
 	}
 	if isStatic {
 		b, err := icon.SVG, error(nil)
@@ -110,7 +131,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) 
 		}
 		if err != nil {
 			http.Error(w, "Not found", http.StatusNotFound)
-			return "", false
+			return Saving{}, false
 		}
 		if h.cfg.InApp && asset.file == "web/index.html" {
 			b = bytes.Replace(b, []byte(`<html lang="en">`), []byte(`<html lang="en" class="in-app">`), 1)
@@ -118,12 +139,18 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) 
 		}
 		hd.Set("Content-Type", asset.typ)
 		w.Write(b)
-		return "", false
+		return Saving{}, false
 	}
-	list := r.URL.Path == "/api/list"
+	list, many := r.URL.Path == "/api/list", r.URL.Path == "/zip"
 	fail := h.fileError
 	if list {
 		fail = h.listError
+	}
+	if many && r.Method != http.MethodGet {
+		// A HEAD would read every file only to send none of it.
+		hd.Set("Allow", "GET")
+		reject(http.StatusMethodNotAllowed)
+		return Saving{}, false
 	}
 	q, err := url.ParseQuery(r.URL.RawQuery)
 	if err == nil {
@@ -135,13 +162,26 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) 
 	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, "bad_query", "The request's query is malformed.")
-		return "", false
+		return Saving{}, false
+	}
+	if many {
+		pk, ok := h.picks.take(q.Get("id"))
+		if !ok {
+			fail(w, http.StatusNotFound, "expired", "This selection has expired. Select Download again.")
+			return Saving{}, false
+		}
+		saving := Saving{Paths: pk.paths, Many: true, Dir: pk.dir}
+		if intercept {
+			return saving, true
+		}
+		h.ServeZip(w, r, saving)
+		return Saving{}, false
 	}
 	p := q.Get("path")
 	root := list && p == "" // the share root, which only a listing names
 	if !utf8.ValidString(p) || !(root || remote.ValidPath(p)) {
 		fail(w, http.StatusBadRequest, "bad_path", "The path is not a valid share path.")
-		return "", false
+		return Saving{}, false
 	}
 	if list {
 		dir := p
@@ -150,11 +190,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, intercept bool) 
 		}
 		h.list(w, r, p, dir)
 	} else if download := q.Get("download") == "1"; intercept && download && r.Method == http.MethodGet {
-		return p, true
+		return Saving{Paths: []string{p}}, true
 	} else {
 		h.file(w, r, p, download)
 	}
-	return "", false
+	return Saving{}, false
 }
 
 // hostAllowed is the Host check. A Host without a port means port 80. For a

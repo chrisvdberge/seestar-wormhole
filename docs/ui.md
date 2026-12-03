@@ -389,6 +389,14 @@ a route is saved: until Copy's folder is saved for this telescope it lists the
 telescope's files without statuses, and the Save loads it again with them.
 Statuses are always those of the connected telescope's folder. In the app's
 window, a file's **Save** asks where to save it; in a browser, it downloads.
+[Download selected](reference/files-cli.md#selecting-and-filtering), for
+several files, downloads one zip archive in a browser; in the app's window it
+asks for a folder instead and saves each file there under its own name,
+taking the same checks and lock as a single save, one file at a time. A file
+of that name already in the folder is skipped, never replaced. The first
+failure stops the rest, and one message says how many files were saved and
+skipped, and why the save stopped; select the files again to save the rest,
+as those already saved are skipped.
 A save into Copy's saved folder, or a folder inside it, takes the folder's
 [folder lock](reference/selection-and-history.md#the-folder-lock) until the file is in place:
 while a check or a delete holds it, the save says **Another copy or delete

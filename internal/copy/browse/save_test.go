@@ -208,7 +208,7 @@ func TestDownload(t *testing.T) {
 		method, target string
 		headers        []string
 		code           int
-		path           string // the path handed back; "" for none
+		path           string // the paths handed back, joined by "|"; "" for none
 	}{
 		{"GET", jpg + "&download=1", nil, 0, "MyWorks/M 31/X.jpg"},
 		{"GET", jpg, nil, 200, ""},
@@ -222,6 +222,12 @@ func TestDownload(t *testing.T) {
 		{"GET", "/file?path=%2FX.jpg&download=1", nil, 400, ""},
 		{"GET", "/api/list?path=MyWorks&download=1", nil, 200, ""},
 		{"GET", "/?download=1", nil, 200, ""},
+		{"GET", "/zip?id=" + e.pick(t, "MyWorks/M 31", "X.jpg", "Y.fit", "X.jpg"), nil, 0, "MyWorks/M 31/X.jpg|MyWorks/M 31/Y.fit"},
+		{"GET", "/zip?id=" + e.pick(t, "", "top.txt"), nil, 0, "top.txt"},
+		{"HEAD", "/zip?id=" + e.pick(t, "MyWorks", "X.jpg"), nil, 405, ""},
+		{"GET", "/zip?id=unknown", nil, 404, ""},
+		{"GET", "/zip", nil, 404, ""},
+		{"GET", "/zip?id=" + e.pick(t, "MyWorks", "X.jpg"), []string{"Sec-Fetch-Site", "cross-site"}, 403, ""},
 	}
 	for _, tt := range tests {
 		r := httptest.NewRequest(tt.method, tt.target, nil)
@@ -234,8 +240,9 @@ func TestDownload(t *testing.T) {
 			}
 		}
 		w := httptest.NewRecorder()
-		p, ok := e.h.Download(w, r)
-		if p != tt.path || ok != (tt.path != "") {
+		saving, ok := e.h.Download(w, r)
+		p := strings.Join(saving.Paths, "|")
+		if p != tt.path || ok != (tt.path != "") || saving.Many != strings.HasPrefix(tt.target, "/zip") && ok {
 			t.Errorf("%s %s: Download = %q, %v; want %q", tt.method, tt.target, p, ok, tt.path)
 		}
 		if tt.code == 0 {

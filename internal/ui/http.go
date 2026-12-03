@@ -77,7 +77,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/browse/") {
 		// The frame sends no token; Browse makes its own Host, Fetch
-		// Metadata and method checks and serves only GET and HEAD.
+		// Metadata and method checks and serves only GET and HEAD, and
+		// a same-origin JSON POST of a selection to download.
 		if s.copy == nil {
 			fail(http.StatusNotFound)
 			return

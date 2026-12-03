@@ -621,10 +621,11 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		// Saving a file waits for its telescope's folder: the file may
 		// belong in it. A window's webview may not save a download
-		// itself, so the app does, with the window's save dialog; without
-		// a window the browser saves what Browse sends.
+		// itself, so the app does, with the window's save dialog, or for
+		// several files its folder picker; without a window the browser
+		// saves what Browse sends, a zip archive for several files.
 		serve := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			p, ok := h.Download(w, r)
+			saving, ok := h.Download(w, r)
 			switch {
 			case !ok:
 			case !s.hasFolder():
@@ -636,8 +637,12 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					s.native.Alert(noFolderAlert)
 				}
 				w.WriteHeader(http.StatusNoContent)
-			case s.native.SaveFile != nil:
-				s.saveFile(w, r, sessions, p)
+			case saving.Many && s.native.ChooseFolder != nil:
+				s.saveFiles(w, r, sessions, saving.Paths)
+			case !saving.Many && s.native.SaveFile != nil:
+				s.saveFile(w, r, sessions, saving.Paths[0])
+			case saving.Many:
+				h.ServeZip(w, r, saving)
 			default:
 				h.ServeHTTP(w, r)
 			}

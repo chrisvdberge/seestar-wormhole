@@ -27,6 +27,18 @@ th { font-weight: 600; border-bottom-color: var(--rule-head); }
 .num { text-align: right; white-space: nowrap; }
 td.name { overflow-wrap: anywhere; }
 td.thumb { width: 48px; padding: 2px; }
+th.pick, td.pick { width: 1.5rem; padding-right: 0; }
+th.pick input, td.pick input { width: 1.1rem; height: 1.1rem; margin: 0; vertical-align: middle; }
+#filters { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: end; margin: 0 0 0.75rem; }
+#filters fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
+#filters legend { float: left; font-weight: 600; margin-right: 0.5rem; padding: 0; }
+#filters label { white-space: nowrap; }
+#filters input[type=datetime-local], #filters input[type=search] { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--btn-border); border-radius: 0.3rem; padding: 0.15em 0.3em; }
+#named input { width: 12em; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+/* The selection's bar stays in view while the list scrolls. */
+#selbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 0.5rem; padding: 0.4rem 0.75rem; border: 1px solid var(--tint-border); border-radius: 0.4rem; background: var(--tint); }
+#selcount { flex: 1; }
 td.thumb img { width: 48px; height: 48px; object-fit: cover; display: block; }
 td.thumb img.open { cursor: pointer; }
 table:not(.statuses) .st { display: none; }
